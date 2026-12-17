@@ -62,7 +62,7 @@ var NX=['Receber carro','Iniciar serviço','Marcar pronto','Entregar'];
 var MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 var D=[],V='painel',F='ativos',Q='',W=[],CM=new Date(),SD='';
 CM.setDate(1);
-var URL_='https://tfhdxywbikfbodiikxsf.supabase.co/rest/v1/',KEY='sb_publishable_Z4wj06ZJXhR0wkc1jyMQgw_4IpUWl4n',T=null;
+var URL_='https://tfhdxywbikfbodiikxsf.supabase.co',KEY='sb_publishable_Z4wj06ZJXhR0wkc1jyMQgw_4IpUWl4n',T=null;
 function norm(o){if(!o.servicos)o.servicos=[{d:o.servico||'',v:o.valor||''}];if(o.marca==null){o.marca='';o.modelo=o.veiculo||'';o.ano=''}return o}
 try{D=JSON.parse(localStorage.getItem('of')||'[]').map(norm);T=JSON.parse(localStorage.getItem('ofs')||'null')}catch(e){}
 function save(){try{localStorage.setItem('of',JSON.stringify(D))}catch(e){}}
@@ -195,7 +195,7 @@ if(b=t.closest('[data-f]')){F=b.dataset.f;render();return}
 if(b=t.closest('[data-cm]')){CM.setMonth(CM.getMonth()+(+b.dataset.cm));render();return}
 if(b=t.closest('[data-day]')){SD=b.dataset.day;render();return}
 if(t.closest('[data-nd]')){openM(null,SD);return}
-if(t.id=='lg'){auth('password',{email:$('#le').value.trim(),password:$('#lp').value}).then(function(){render();pull()}).catch(function(){$('#lm').textContent='E-mail ou senha incorretos.'});return}
+if(t.id=='lg'){auth('password',{email:$('#le').value.trim(),password:$('#lp').value}).then(function(){render();pull()}).catch(function(e){var m=String(e.message||e);$('#lm').textContent=/invalid login/i.test(m)?'E-mail ou senha incorretos.':'Erro: '+m});return}
 if(t.id=='lo'){logout();return}
 if(t.id=='nw'){openM(null,V=='agenda'?SD:'');return}
 if(t.id=='cp'){var x=$('#bk');x.value=JSON.stringify(D);x.select();try{document.execCommand('copy');$('#bm').textContent='Backup copiado. Guarde no WhatsApp ou nas notas.'}catch(er){$('#bm').textContent='Selecione o texto e copie.'}return}
