@@ -56,6 +56,21 @@ h2{font-size:15px;margin:14px 0 4px;color:var(--mut)}
 .sv button{border:0;background:var(--br);color:var(--tx);border-radius:8px;margin:3px 0 8px;font-size:18px}
 .cost-box{background:var(--card);border:1px solid var(--br);border-radius:10px;padding:12px;margin:10px 0}.cost-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}.cost-head strong{font-size:14px}.cost-head small{display:block;color:var(--mut);font-size:12px;margin-top:3px}.cost-row{display:grid;grid-template-columns:minmax(0,1fr) 112px 38px;gap:7px;align-items:center}.cost-row input{margin:3px 0 7px}.cost-row button{border:0;background:var(--br);color:var(--tx);border-radius:8px;height:40px;font-size:18px}.cost-total{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--br);padding-top:10px;margin-top:5px;font-size:13px}.cost-total b{font-size:18px;color:#b45309;font-variant-numeric:tabular-nums}.cost-empty{font-size:12px;color:var(--mut);padding:8px 2px}@media(max-width:520px){.cost-row{grid-template-columns:minmax(0,1fr) 94px 36px;gap:5px}.cost-box{padding:10px}.cost-head{align-items:center}}
 
+/* Inspeção, diagnóstico e observações em itens individuais */
+.note-box{background:var(--card);border:1px solid var(--br);border-radius:10px;padding:12px;margin:9px 0;min-width:0}
+.note-box-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}
+.note-box-head strong{font-size:14px;color:var(--tx)}.note-box-head small{display:block;color:var(--mut);font-size:12px;line-height:1.4;margin-top:3px}
+.note-add-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:center}
+.note-add-row input{margin:2px 0 7px;min-width:0}
+.note-add-row button{margin:2px 0 7px;white-space:nowrap}
+.note-items{display:grid;gap:6px;margin-top:3px}
+.note-item{display:grid;grid-template-columns:24px minmax(0,1fr) 34px;gap:7px;align-items:center;padding:8px 9px;border:1px solid var(--br);border-radius:8px;background:var(--bg);font-size:13px;min-width:0}
+.note-item-num{color:var(--mut);font-size:11px;font-weight:700;text-align:center}
+.note-item-text{overflow-wrap:anywhere;white-space:pre-wrap}
+.note-item button{border:0;background:var(--br);color:var(--tx);border-radius:7px;height:30px;font-size:17px}
+.note-empty{font-size:12px;color:var(--mut);padding:7px 2px}
+@media(max-width:520px){.note-box{padding:10px}.note-add-row{grid-template-columns:minmax(0,1fr) auto}.note-add-row button{padding:9px 10px}}
+
 /* Painel Kanban */
 .w:has(#kanban){max-width:none;padding-right:14px}
 .kanban-tools{display:flex;gap:8px;align-items:center;margin:8px 0}
@@ -121,7 +136,7 @@ var S=['Agendado','Avaliando','Em trabalho','Em teste','Finalizado','Entregue'];
 var NX=['Iniciar avaliação','Iniciar trabalho','Enviar para teste','Finalizar serviço','Entregar'];
 var LEGACY={'Na oficina':'Avaliando','Em andamento':'Em trabalho','Pronto':'Finalizado'};
 var MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-var D=[],E=[],C=[],STK=[],SUP=[],V='painel',F='ativos',Q='',W=[],K=[],CM=new Date(),SD='',KF='Todas',FM=today().slice(0,7);
+var D=[],E=[],C=[],STK=[],SUP=[],NI={},V='painel',F='ativos',Q='',W=[],K=[],CM=new Date(),SD='',KF='Todas',FM=today().slice(0,7);
 CM.setDate(1);
 var URL_='https://tfhdxywbikfbodiikxsf.supabase.co',KEY='sb_publishable_Z4wj06ZJXhR0wkc1jyMQgw_4IpUWl4n',T=null;
 function norm(o){
@@ -303,10 +318,15 @@ function costRows(){return K.map(function(x,i){return '<div class="cost-row"><in
 function readCosts(){K=[].map.call(document.querySelectorAll('.cost-row'),function(r){return{d:r.querySelector('.cost-desc').value.trim(),v:r.querySelector('.cost-value').value}})}
 function costSum(){return K.reduce(function(t,x){return t+(+x.v||0)},0)}
 function refreshCostTotal(){var el=$('#cost_total');if(el)el.textContent=money(costSum())}
+function initNoteItems(o){NI={};[['inspecao','inspecao_itens'],['diagnostico','diagnostico_itens'],['recomendacoes','recomendacoes_itens'],['obs','obs_itens']].forEach(function(p){var a=o[p[1]];if(Array.isArray(a))NI[p[0]]=a.map(function(x){return String(x||'').trim()}).filter(Boolean);else{var legacy=String(o[p[0]]||'').trim();NI[p[0]]=legacy?legacy.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean):[]}})}
+function noteList(k){var a=NI[k]||[];if(!a.length)return '<div class="note-empty">Nenhum item adicionado.</div>';return '<div class="note-items">'+a.map(function(x,i){return '<div class="note-item"><span class="note-item-num">'+(i+1)+'</span><span class="note-item-text">'+esc(x)+'</span><button type="button" data-note-rm="'+k+'" data-note-index="'+i+'" aria-label="Remover item">×</button></div>'}).join('')+'</div>'}
+function noteBox(k,title,hint,placeholder){return '<section class="note-box"><div class="note-box-head"><div><strong>'+title+'</strong><small>'+hint+'</small></div></div><div class="note-add-row"><input id="note_input_'+k+'" placeholder="'+placeholder+'" autocomplete="off"><button class="b" type="button" data-note-add="'+k+'">+ Adicionar</button></div><div id="note_list_'+k+'">'+noteList(k)+'</div></section>'}
+function addNoteItem(k){var input=$('#note_input_'+k),value=input?input.value.trim():'';if(!value){if(input)input.focus();return}NI[k]=NI[k]||[];NI[k].push(value);var list=$('#note_list_'+k);if(list)list.innerHTML=noteList(k);input.value='';input.focus()}
 function wt(){var t=0;W.forEach(function(s){t+=+s.v||0});$('#tt').textContent=money(t)}
 function redoW(){$('#sr').innerHTML=rowsH();wt()}
 function openM(id,day){
 var o=D.find(function(x){return String(x.id)===String(id)})||{status:'Agendado',data:day||today(),servicos:[],pagamentos:[],timeline:[]};
+initNoteItems(o);
 W=(o.servicos||[]).map(function(s){return{d:s.d||'',v:s.v==null?'':s.v}});if(!W.length)W.push({d:'',v:''});K=(o.custo_itens||[]).map(function(x){return{d:x.d||'',v:x.v==null?'':x.v}});if(!K.length&&(+o.custo_direto||0)>0)K=[{d:'Custo anterior (valor não detalhado)',v:+o.custo_direto}];
 var paid=(o.pagamentos||[]).reduce(function(t,p){return t+(+p.valor||0)},0),total=tot(o),balance=Math.max(0,total-paid),credit=Math.max(0,paid-total),payStatus=total<=0?'Sem valor':credit>0.009?'Crédito':balance<=0.009?'Quitado':paid>0?'Parcial':'Pendente';
 var h='<h2>'+(o.id?'Ordem de serviço #'+o.id:'Novo agendamento')+'</h2>'+fld('placa','Placa',o.placa)+'<div class="g3"><div>'+fld('marca','Marca',o.marca)+'</div><div>'+fld('modelo','Modelo',o.modelo)+'</div><div>'+fld('ano','Ano',o.ano,'number',' inputmode="numeric"')+'</div></div>'+fld('cliente','Cliente',o.cliente)+'<div class="g"><div>'+fld('tel','Telefone (DDD)',o.tel,'tel')+'</div><div>'+fld('km','Km',o.km,'number')+'</div></div>';
@@ -317,7 +337,7 @@ h+='<h2>Pagamentos recebidos</h2>';
 if((o.pagamentos||[]).length){h+=(o.pagamentos||[]).slice().sort(function(a,b){return (b.data||'').localeCompare(a.data||'')}).map(function(p){var i=o.pagamentos.indexOf(p);return '<div class="payline"><span><b>'+fd(p.data)+'</b><br><span class="m">'+esc(p.forma||'Não informado')+(p.obs?' · '+esc(p.obs):'')+'</span></span><span style="text-align:right"><b class="money-positive">'+money(p.valor)+'</b><br><button class="b" data-pay-del="'+i+'" data-pay-os="'+(o.id||'')+'">Excluir</button></span></div>'}).join('')}
 else h+='<div class="m">Nenhum pagamento registrado até agora.</div>';
 h+='<h2>Registrar novo pagamento</h2><div class="g"><div><label>Valor recebido (R$)</label><input id="f_pay_value" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00"></div><div><label>Data do pagamento</label><input id="f_pay_date" type="date" value="'+today()+'"></div><div><label>Forma de pagamento</label><select id="f_pay_method"><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Crédito</option><option>Transferência</option><option>Outro</option></select></div><div><label>Identificação / observação</label><input id="f_pay_obs" placeholder="Ex.: sinal, parcela final"></div></div>';
-h+='<h2>Custos diretos desta ordem</h2><section class="cost-box"><div class="cost-head"><div><strong>Custos internos</strong><small>Adicione cada peça, material ou serviço terceirizado separadamente. Estes valores não aparecem no orçamento do cliente.</small></div><button class="b" type="button" data-cost-add>+ Adicionar custo</button></div><div id="cost_rows">'+costRows()+'</div><div class="cost-total"><span>Total de custos desta OS</span><b id="cost_total">'+money(costSum())+'</b></div></section><h2>Inspeção e diagnóstico</h2><div class="g"><div><label>Condição externa / avarias na entrada</label><textarea id="f_inspecao" rows="3">'+esc(o.inspecao||'')+'</textarea></div><div><label>Diagnóstico técnico</label><textarea id="f_diagnostico" rows="3">'+esc(o.diagnostico||'')+'</textarea></div><div><label>Recomendações ao cliente</label><textarea id="f_recomendacoes" rows="3">'+esc(o.recomendacoes||'')+'</textarea></div><div><label>Autorização / observações da ordem</label><textarea id="f_obs" rows="3">'+esc(o.obs||'')+'</textarea></div></div><div class="g"><div>'+fld('proxima_data','Próxima revisão (data)',o.proxima_data,'date')+'</div><div>'+fld('proxima_km','Próxima revisão (km)',o.proxima_km,'number')+'</div></div><label>Termo de autorização</label><div class="m">O cliente autoriza a execução dos serviços descritos nesta ordem, conforme orçamento aprovado.</div><label><input id="f_autorizado" type="checkbox" style="width:auto" '+(o.autorizado?'checked':'')+'> Autorização registrada pelo responsável da oficina</label>';
+h+='<h2>Custos diretos desta ordem</h2><section class="cost-box"><div class="cost-head"><div><strong>Custos internos</strong><small>Adicione cada peça, material ou serviço terceirizado separadamente. Estes valores não aparecem no orçamento do cliente.</small></div><button class="b" type="button" data-cost-add>+ Adicionar custo</button></div><div id="cost_rows">'+costRows()+'</div><div class="cost-total"><span>Total de custos desta OS</span><b id="cost_total">'+money(costSum())+'</b></div></section><h2>Inspeção e diagnóstico</h2>'+noteBox('inspecao','Condição externa / avarias na entrada','Registre cada avaria ou condição observada separadamente.','Ex.: risco na porta dianteira direita')+noteBox('diagnostico','Diagnóstico técnico','Adicione cada falha ou constatação técnica individualmente.','Ex.: folga excessiva no terminal de direção')+noteBox('recomendacoes','Recomendações ao cliente','Liste os serviços ou cuidados recomendados, um por vez.','Ex.: substituir as pastilhas em breve')+noteBox('obs','Autorização / observações da ordem','Registre observações, acordos e informações importantes.','Ex.: cliente autorizou somente os itens do orçamento')+'<div class="g"><div>'+fld('proxima_data','Próxima revisão (data)',o.proxima_data,'date')+'</div><div>'+fld('proxima_km','Próxima revisão (km)',o.proxima_km,'number')+'</div></div><label>Termo de autorização</label><div class="m">O cliente autoriza a execução dos serviços descritos nesta ordem, conforme orçamento aprovado.</div><label><input id="f_autorizado" type="checkbox" style="width:auto" '+(o.autorizado?'checked':'')+'> Autorização registrada pelo responsável da oficina</label>';
 if(o.entrada||o.saida)h+='<div class="m">Entrada: '+(o.entrada||'-')+' · Saída: '+(o.saida||'-')+'</div>';
 if(o.id){h+='<h2>Histórico desta ordem</h2><div class="m">Linha do tempo de movimentações, alterações e pagamentos.</div><div id="os_timeline">'+timelineHTML(o)+'</div>'}
 h+='<footer class="os-actions"><button class="p os-save" id="sv">✓ &nbsp;Salvar alterações</button><button class="b os-secondary" id="pr">▤ &nbsp;Imprimir</button><button class="b os-secondary" id="cl">Fechar</button>'+(o.id?'<button class="d os-delete" id="dl" data-x="0">Excluir ordem</button>':'')+'</footer>';
@@ -329,7 +349,7 @@ $('#send_quote').onclick=function(){readW();var tel=String($('#f_tel').value||''
 $('#sv').onclick=function(){
 readW();
 var n=o.id?Object.assign({},o):{id:Date.now()},old=o.id?{status:o.status,placa:o.placa,marca:o.marca,modelo:o.modelo,ano:o.ano,cliente:o.cliente,tel:o.tel,km:o.km,data:o.data,hora:o.hora,obs:o.obs,servicos:JSON.stringify(o.servicos||[])}:null;
-readCosts();n.custo_itens=K.map(function(x){return{d:String(x.d||'').trim(),v:x.v===''?'':(+x.v||0)}}).filter(function(x){return x.d||x.v!==''});n.custo_direto=n.custo_itens.reduce(function(t,x){return t+(+x.v||0)},0);['placa','marca','modelo','ano','cliente','tel','km','data','hora','status','obs','inspecao','diagnostico','recomendacoes','proxima_data','proxima_km'].forEach(function(k){n[k]=$('#f_'+k)?$('#f_'+k).value.trim():n[k]||''});n.autorizado=$('#f_autorizado').checked;n.quote_status=$('#f_quote_status')?$('#f_quote_status').value:(n.quote_status||'Rascunho');
+readCosts();n.custo_itens=K.map(function(x){return{d:String(x.d||'').trim(),v:x.v===''?'':(+x.v||0)}}).filter(function(x){return x.d||x.v!==''});n.custo_direto=n.custo_itens.reduce(function(t,x){return t+(+x.v||0)},0);['placa','marca','modelo','ano','cliente','tel','km','data','hora','status','proxima_data','proxima_km'].forEach(function(k){n[k]=$('#f_'+k)?$('#f_'+k).value.trim():n[k]||''});[['inspecao','inspecao_itens'],['diagnostico','diagnostico_itens'],['recomendacoes','recomendacoes_itens'],['obs','obs_itens']].forEach(function(p){n[p[1]]=(NI[p[0]]||[]).slice();n[p[0]]=n[p[1]].join('\n')});n.autorizado=$('#f_autorizado').checked;n.quote_status=$('#f_quote_status')?$('#f_quote_status').value:(n.quote_status||'Rascunho');
 n.placa=n.placa.toUpperCase();n.servicos=W.map(function(s){return{d:String(s.d||'').trim(),v:s.v===''?'':(+s.v||0)}}).filter(function(s){return s.d||s.v!==''});
 if(!n.placa&&!n.cliente){$('#f_placa').focus();return}if(!n.data)n.data=today();
 var pv=+($('#f_pay_value').value||0),already=(n.pagamentos||[]).reduce(function(t,p){return t+(+p.valor||0)},0),newTotal=tot(n),remaining=Math.max(0,newTotal-already);
@@ -426,6 +446,7 @@ moveStage(e.dataTransfer.getData('text/plain'),d.dataset.drop);
 document.addEventListener('input',function(e){
 if(e.target.id==='kq'){Q=e.target.value;var el=$('#kanban');if(el){var panel=views.painel();$('#v').innerHTML=panel;var q=$('#kq');q.focus();q.setSelectionRange(Q.length,Q.length);wireKFilter()}}
 });
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id&&e.target.id.indexOf('note_input_')===0){e.preventDefault();addNoteItem(e.target.id.replace('note_input_',''))}});
 document.addEventListener('click',function(e){
 var t=e.target,b;
 if(document.documentElement.dataset.kbNoClick)return;
@@ -441,6 +462,8 @@ if(b=t.closest('[data-pay-del]')){var po=D.find(function(x){return String(x.id)=
 if(b=t.closest('[data-client-search]')){Q=b.dataset.clientSearch;V='historico';render();return}
 if(b=t.closest('[data-cost-rm]')){readCosts();K.splice(+b.dataset.costRm,1);var cr=$('#cost_rows');cr.innerHTML=costRows();refreshCostTotal();return}
 if(t.closest('[data-cost-add]')){readCosts();K.push({d:'',v:''});var cr2=$('#cost_rows');cr2.innerHTML=costRows();refreshCostTotal();var ci=document.querySelectorAll('.cost-desc');ci[ci.length-1].focus();return}
+if(b=t.closest('[data-note-rm]')){var nk=b.dataset.noteRm,ni=+b.dataset.noteIndex;if(NI[nk])NI[nk].splice(ni,1);var nl=$('#note_list_'+nk);if(nl)nl.innerHTML=noteList(nk);return}
+if(b=t.closest('[data-note-add]')){addNoteItem(b.dataset.noteAdd);return}
 if(b=t.closest('[data-rm]')){readW();W.splice(+b.dataset.rm,1);if(!W.length)W.push({d:'',v:''});redoW();return}
 if(t.closest('[data-add]')){readW();W.push({d:'',v:''});redoW();var s=document.querySelectorAll('.sd');s[s.length-1].focus();return}
 if(b=t.closest('[data-adv]')){var o=D.find(function(x){return x.id==b.dataset.adv});adv(o);save();render();sync(push(o),o);return}
