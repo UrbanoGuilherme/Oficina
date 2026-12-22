@@ -60,6 +60,13 @@ h2{font-size:15px;margin:14px 0 4px;color:var(--mut)}
 .kdrop.over{background:color-mix(in srgb,var(--ac) 13%,transparent);outline:2px dashed var(--ac)}
 .kcard{background:var(--card);border:1px solid var(--br);border-radius:9px;padding:10px;margin:0 0 8px;box-shadow:0 1px 2px #0000000b;cursor:grab}
 .kcard:active{cursor:grabbing}
+/* Toque: o gesto no card é reservado à movimentação; o painel continua rolável. */
+.kcard{touch-action:none;user-select:none;-webkit-user-select:none}
+.kcard select{touch-action:manipulation;user-select:auto;-webkit-user-select:auto}
+.kanban-tools select{width:auto;min-width:155px;margin:0}
+.kcard.touch-dragging{opacity:.28}
+.kdrag-ghost{position:fixed;z-index:20;pointer-events:none;width:min(245px,70vw);opacity:.94;transform:rotate(1deg);box-shadow:0 10px 30px #0004}
+.kdrop.touch-over{background:color-mix(in srgb,var(--ac) 18%,transparent);outline:2px dashed var(--ac)}
 .kcard .kplate{font-size:14px;font-weight:750;letter-spacing:.3px}
 .kcard .kmeta{font-size:12px;color:var(--mut);margin-top:4px;overflow-wrap:anywhere}
 .kcard .kfoot{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:9px}
@@ -88,7 +95,7 @@ var S=['Agendado','Avaliando','Em trabalho','Em teste','Finalizado','Entregue'];
 var NX=['Iniciar avaliação','Iniciar trabalho','Enviar para teste','Finalizar serviço','Entregar'];
 var LEGACY={'Na oficina':'Avaliando','Em andamento':'Em trabalho','Pronto':'Finalizado'};
 var MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-var D=[],V='painel',F='ativos',Q='',W=[],CM=new Date(),SD='';
+var D=[],V='painel',F='ativos',Q='',W=[],CM=new Date(),SD='',KF='Todas';
 CM.setDate(1);
 var URL_='https://tfhdxywbikfbodiikxsf.supabase.co',KEY='sb_publishable_Z4wj06ZJXhR0wkc1jyMQgw_4IpUWl4n',T=null;
 function norm(o){
@@ -193,12 +200,13 @@ var counts={},rev=0,active=0;
 S.forEach(function(st){counts[st]=0});
 D.forEach(function(o){counts[o.status]=(counts[o.status]||0)+1;if(o.status!=='Entregue')active++;if(o.status==='Entregue'&&(o.saida||'').slice(0,7)===today().slice(0,7))rev+=tot(o)});
 var h='<div class="g"><div class="c"><div class="m">Veículos em andamento</div><div class="n">'+active+'</div></div><div class="c"><div class="m">Faturado no mês</div><div class="n" style="font-size:19px">'+money(rev)+'</div></div></div>';
-h+='<div class="kanban-tools"><input id="kq" placeholder="Buscar placa, cliente ou veículo" value="'+esc(Q)+'"><span class="m">'+D.length+' registro(s)</span></div><div id="kanban" class="kanban">';
+h+='<div class="kanban-tools"><input id="kq" placeholder="Buscar placa, cliente ou veículo" value="'+esc(Q)+'"><select id="kfilter" aria-label="Filtrar coluna do painel"><option value="Todas"'+(KF==='Todas'?' selected':'')+'>Todas as colunas</option>'+S.map(function(x){return '<option value="'+esc(x)+'"'+(KF===x?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select><span class="m">'+D.length+' registro(s)</span></div><div id="kanban" class="kanban">';
 S.forEach(function(stage){
+if(KF!=='Todas'&&KF!==stage)return;
 var a=D.filter(function(o){return o.status===stage&&match(o)}).sort(function(x,y){return y.id-x.id});
 h+='<section class="kcol" data-stage="'+esc(stage)+'"><div class="khead"><span>'+esc(stage)+'</span><span class="kcount">'+a.length+'</span></div><div class="kdrop" data-drop="'+esc(stage)+'">'+(a.length?a.map(kanbanCard).join(''):'<div class="kempty">Arraste um veículo para cá</div>')+'</div></section>'
 });
-return h+'</div><div class="m">Arraste os cards entre as colunas ou altere a etapa pelo seletor. As mudanças são salvas automaticamente.</div>'},
+return h+'</div><div class="m">Arraste os cards entre as colunas ou altere a etapa pelo seletor. No celular, mantenha o card pressionado e mova-o até a coluna desejada. As mudanças são salvas automaticamente.</div>'},
 servicos:function(){
 var h='<input id="q" placeholder="Buscar placa, cliente, carro" value="'+esc(Q)+'"><div class="chips">';
 [['ativos','Ativos'],['Agendado','Agendados'],['Entregue','Entregues'],['todos','Todos']].forEach(function(f){h+='<button data-f="'+f[0]+'"'+(F==f[0]?' class="on"':'')+'>'+f[1]+'</button>'});
@@ -229,7 +237,8 @@ if(!T){$('#nv').innerHTML='';$('#nw').style.display='none';$('#v').innerHTML=log
 $('#nw').style.display='';
 $('#nv').innerHTML=[['painel','📊','Painel'],['servicos','🛠','Serviços'],['agenda','📅','Agenda'],['historico','🕘','Histórico']].map(function(x){return '<button data-v="'+x[0]+'"'+(V==x[0]?' class="on"':'')+'><span>'+x[1]+'</span>'+x[2]+'</button>'}).join('');
 $('#v').innerHTML=views[V]();
-var q=$('#q');if(q)q.oninput=function(){Q=q.value;$('#lst').innerHTML=V=='servicos'?lst():hist()}}
+var q=$('#q');if(q)q.oninput=function(){Q=q.value;$('#lst').innerHTML=V=='servicos'?lst():hist()};var kf=$('#kfilter');if(kf)kf.onchange=function(){KF=kf.value;var x=$('#kanban');if(x){var panel=views.painel();$('#v').innerHTML=panel;wireKFilter()}}}
+function wireKFilter(){var kf=$('#kfilter');if(kf)kf.onchange=function(){KF=kf.value;var panel=views.painel();$('#v').innerHTML=panel;wireKFilter()}}
 function fld(id,l,v,t,x){return '<label>'+l+'</label><input id="f_'+id+'" type="'+(t||'text')+'" value="'+esc(v)+'"'+(x||'')+'>'}
 function rowsH(){return W.map(function(s,i){return '<div class="sv"><input class="sd" placeholder="Serviço (ex: troca de óleo)" value="'+esc(s.d)+'"><input class="svl" type="number" inputmode="decimal" placeholder="R$" value="'+esc(s.v)+'"><button data-rm="'+i+'">×</button></div>'}).join('')}
 function readW(){W=[].map.call(document.querySelectorAll('.sv'),function(r){return{d:r.querySelector('.sd').value,v:r.querySelector('.svl').value}})}
@@ -260,6 +269,45 @@ if(!n.data)n.data=today();
 setDates(n);if(!o.id)D.push(n);save();closeM();render();sync(push(n),n).then(function(){save();render()})};
 var d=$('#dl');if(d)d.onclick=function(){if(d.dataset.x=='0'){d.dataset.x='1';d.textContent='Confirmar exclusão?'}else{D=D.filter(function(x){return x.id!=o.id});save();closeM();render();if(!tmp(o)){X.push(o.id);sx();pull()}}}}
 function closeM(){$('#md').style.display='none'}
+// Drag-and-drop por toque: rola o Kanban horizontalmente ao aproximar das bordas.
+var touchDrag=null,touchMoved=false,touchScrollFrame=0;
+function autoScrollKanban(){if(!touchDrag){touchScrollFrame=0;return}if(touchMoved&&touchDrag.edgeDir&&touchDrag.scroll)touchDrag.scroll.scrollLeft+=touchDrag.edgeDir*12;touchScrollFrame=requestAnimationFrame(autoScrollKanban)}
+function clearTouchDrag(){
+if(!touchDrag)return;
+if(touchDrag.source)touchDrag.source.classList.remove('touch-dragging');
+if(touchDrag.ghost)touchDrag.ghost.remove();
+document.querySelectorAll('.kdrop.touch-over').forEach(function(x){x.classList.remove('touch-over')});
+touchDrag=null;
+}
+document.addEventListener('pointerdown',function(e){
+if(e.pointerType!=='touch')return;
+if(e.target.closest('select,button,a,input'))return;
+var c=e.target.closest('.kcard[data-kid]');if(!c)return;
+touchMoved=false;
+var g=c.cloneNode(true);g.classList.add('kdrag-ghost');g.style.left=(e.clientX-35)+'px';g.style.top=(e.clientY-25)+'px';
+document.body.appendChild(g);
+touchDrag={id:c.dataset.kid,source:c,ghost:g,startX:e.clientX,startY:e.clientY,scroll:$('#kanban'),edgeDir:0};if(!touchScrollFrame)touchScrollFrame=requestAnimationFrame(autoScrollKanban);
+});
+document.addEventListener('pointermove',function(e){
+if(!touchDrag||e.pointerType!=='touch')return;
+var dx=e.clientX-touchDrag.startX,dy=e.clientY-touchDrag.startY;
+if(!touchMoved&&Math.hypot(dx,dy)<7)return;
+touchMoved=true;e.preventDefault();
+touchDrag.source.classList.add('touch-dragging');
+touchDrag.ghost.style.left=(e.clientX-35)+'px';touchDrag.ghost.style.top=(e.clientY-25)+'px';
+var box=touchDrag.scroll&&touchDrag.scroll.getBoundingClientRect(),edge=55;
+touchDrag.edgeDir=box?(e.clientX>box.right-edge?1:(e.clientX<box.left+edge?-1:0)):0;
+document.querySelectorAll('.kdrop.touch-over').forEach(function(x){x.classList.remove('touch-over')});
+var under=document.elementFromPoint(e.clientX,e.clientY),drop=under&&under.closest('[data-drop]');if(drop)drop.classList.add('touch-over');
+},{passive:false});
+document.addEventListener('pointerup',function(e){
+if(!touchDrag||e.pointerType!=='touch')return;
+var under=document.elementFromPoint(e.clientX,e.clientY),drop=under&&under.closest('[data-drop]'),id=touchDrag.id;
+var moved=touchMoved;clearTouchDrag();
+if(moved&&drop)moveStage(id,drop.dataset.drop);
+if(moved){var now=Date.now();document.documentElement.dataset.kbNoClick=String(now);setTimeout(function(){if(document.documentElement.dataset.kbNoClick===String(now))delete document.documentElement.dataset.kbNoClick},450)}
+});
+document.addEventListener('pointercancel',clearTouchDrag);
 document.addEventListener('change',function(e){
 var t=e.target;
 if(t.matches('[data-move]'))moveStage(t.dataset.move,t.value);
@@ -279,10 +327,11 @@ var d=e.target.closest('[data-drop]');if(!d)return;e.preventDefault();d.classLis
 moveStage(e.dataTransfer.getData('text/plain'),d.dataset.drop);
 });
 document.addEventListener('input',function(e){
-if(e.target.id==='kq'){Q=e.target.value;var el=$('#kanban');if(el){var panel=views.painel();$('#v').innerHTML=panel;var q=$('#kq');q.focus();q.setSelectionRange(Q.length,Q.length)}}
+if(e.target.id==='kq'){Q=e.target.value;var el=$('#kanban');if(el){var panel=views.painel();$('#v').innerHTML=panel;var q=$('#kq');q.focus();q.setSelectionRange(Q.length,Q.length);wireKFilter()}}
 });
 document.addEventListener('click',function(e){
 var t=e.target,b;
+if(document.documentElement.dataset.kbNoClick)return;
 if(t.closest('a')||t.closest('[data-move]'))return;
 if(b=t.closest('[data-rm]')){readW();W.splice(+b.dataset.rm,1);if(!W.length)W.push({d:'',v:''});redoW();return}
 if(t.closest('[data-add]')){readW();W.push({d:'',v:''});redoW();var s=document.querySelectorAll('.sd');s[s.length-1].focus();return}
