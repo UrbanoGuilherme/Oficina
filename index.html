@@ -44,9 +44,36 @@ h2{font-size:15px;margin:14px 0 4px;color:var(--mut)}
 .dy.td{border-color:var(--ac)}.dy.sel{background:var(--ac);color:var(--acx)}
 .dt{display:flex;gap:2px;margin-top:3px;font-size:10px;line-height:6px}
 .dt u{width:6px;height:6px;border-radius:50%;display:block;background:#888}
-.k0{background:#3b82f6!important}.k1,.k2{background:#f59e0b!important}.k3{background:#22c55e!important}.k4{background:#9ca3af!important}
+.k0{background:#3b82f6!important}.k1{background:#f59e0b!important}.k2{background:#f97316!important}.k3{background:#8b5cf6!important}.k4{background:#22c55e!important}.k5{background:#9ca3af!important}
 .sv{display:grid;grid-template-columns:1fr 84px 38px;gap:6px}
 .sv button{border:0;background:var(--br);color:var(--tx);border-radius:8px;margin:3px 0 8px;font-size:18px}
+
+/* Painel Kanban */
+.w:has(#kanban){max-width:none;padding-right:14px}
+.kanban-tools{display:flex;gap:8px;align-items:center;margin:8px 0}
+.kanban-tools input{margin:0;max-width:420px}
+.kanban{display:grid;grid-template-columns:repeat(6,minmax(225px,1fr));gap:10px;align-items:start;overflow-x:auto;padding:2px 2px 14px;scroll-snap-type:x proximity}
+.kcol{background:color-mix(in srgb,var(--br) 35%,var(--bg));border:1px solid var(--br);border-radius:11px;padding:8px;min-height:220px;scroll-snap-align:start}
+.khead{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 3px 9px;font-size:13px;font-weight:700}
+.kcount{background:var(--br);border-radius:99px;padding:2px 8px;font-size:12px}
+.kdrop{min-height:155px;border-radius:8px;transition:background .15s}
+.kdrop.over{background:color-mix(in srgb,var(--ac) 13%,transparent);outline:2px dashed var(--ac)}
+.kcard{background:var(--card);border:1px solid var(--br);border-radius:9px;padding:10px;margin:0 0 8px;box-shadow:0 1px 2px #0000000b;cursor:grab}
+.kcard:active{cursor:grabbing}
+.kcard .kplate{font-size:14px;font-weight:750;letter-spacing:.3px}
+.kcard .kmeta{font-size:12px;color:var(--mut);margin-top:4px;overflow-wrap:anywhere}
+.kcard .kfoot{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:9px}
+.kcard select{width:auto;max-width:100%;font-size:12px;padding:6px;margin:0}
+.kempty{color:var(--mut);font-size:12px;text-align:center;padding:22px 5px}
+.kcol[data-stage="Agendado"] .khead{color:#2563eb}
+.kcol[data-stage="Avaliando"] .khead{color:#b45309}
+.kcol[data-stage="Em trabalho"] .khead{color:#c2410c}
+.kcol[data-stage="Em teste"] .khead{color:#7c3aed}
+.kcol[data-stage="Finalizado"] .khead{color:#15803d}
+.kcol[data-stage="Entregue"] .khead{color:var(--mut)}
+@media(max-width:900px){.kanban{grid-template-columns:repeat(6,minmax(245px,82vw))}.w:has(#kanban){padding-right:10px}}
+@media(max-width:520px){.kanban-tools{display:block}.kanban-tools input{max-width:none}.kanban{grid-template-columns:repeat(6,minmax(82vw,1fr));gap:8px}.kcol{min-height:190px}}
+
 </style>
 </head>
 <body>
@@ -57,13 +84,20 @@ h2{font-size:15px;margin:14px 0 4px;color:var(--mut)}
 </div>
 <div id="md"><div id="mf"></div></div>
 <script>
-var S=['Agendado','Na oficina','Em andamento','Pronto','Entregue'];
-var NX=['Receber carro','Iniciar serviço','Marcar pronto','Entregar'];
+var S=['Agendado','Avaliando','Em trabalho','Em teste','Finalizado','Entregue'];
+var NX=['Iniciar avaliação','Iniciar trabalho','Enviar para teste','Finalizar serviço','Entregar'];
+var LEGACY={'Na oficina':'Avaliando','Em andamento':'Em trabalho','Pronto':'Finalizado'};
 var MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 var D=[],V='painel',F='ativos',Q='',W=[],CM=new Date(),SD='';
 CM.setDate(1);
 var URL_='https://tfhdxywbikfbodiikxsf.supabase.co',KEY='sb_publishable_Z4wj06ZJXhR0wkc1jyMQgw_4IpUWl4n',T=null;
-function norm(o){if(!o.servicos)o.servicos=[{d:o.servico||'',v:o.valor||''}];if(o.marca==null){o.marca='';o.modelo=o.veiculo||'';o.ano=''}return o}
+function norm(o){
+if(!o.servicos)o.servicos=[{d:o.servico||'',v:o.valor||''}];
+if(o.marca==null){o.marca='';o.modelo=o.veiculo||'';o.ano=''}
+if(LEGACY[o.status]){o.status=LEGACY[o.status];o._p=1}
+if(!S.includes(o.status))o.status='Agendado';
+return o
+}
 try{D=JSON.parse(localStorage.getItem('of')||'[]').map(norm);T=JSON.parse(localStorage.getItem('ofs')||'null')}catch(e){}
 var X=[];try{X=JSON.parse(localStorage.getItem('ofd')||'[]')}catch(e){}
 function sx(){try{localStorage.setItem('ofd',JSON.stringify(X))}catch(e){}}
@@ -98,6 +132,8 @@ var keep=D.filter(function(o){return o._p});
 D=a.map(function(r){var o=norm(r.dados);o.id=r.id;return o});
 keep.forEach(function(k){var i=D.findIndex(function(x){return x.id==k.id});if(i<0)D.push(k);else D[i]=k});
 save();st('');
+var migrated=D.filter(function(o){return o._p});
+if(migrated.length){migrated.forEach(function(o){push(o).then(save).catch(function(){})})}
 var f=document.activeElement.tagName;if($('#md').style.display!='block'&&f!='INPUT'&&f!='TEXTAREA'&&f!='SELECT')render()
 }).catch(function(e){st(merr(e))})}
 function push(o){
@@ -113,16 +149,33 @@ function today(){return new Date(Date.now()-new Date().getTimezoneOffset()*6e4).
 function tot(o){return o.servicos.reduce(function(t,s){return t+(+s.v||0)},0)}
 function car(o){return [o.marca,o.modelo,o.ano].filter(Boolean).join(' ')}
 function card(o){
-var i=S.indexOf(o.status),h='<div class="c" data-id="'+o.id+'"><div class="r"><b>'+esc(o.placa||'sem placa')+(o._p?' ⏳':'')+'</b><span class="s s'+i+'">'+S[i]+'</span></div>';
+var i=S.indexOf(o.status),h='<div class="c" data-id="'+o.id+'"><div class="r"><b>'+esc(o.placa||'sem placa')+(o._p?' ⏳':'')+'</b><span class="s s'+i+'">'+esc(o.status)+'</span></div>';
 h+='<div>'+esc(car(o))+(o.cliente?' · '+esc(o.cliente):'')+'</div><div class="m">'+esc(o.servicos.map(function(s){return s.d}).filter(Boolean).join(', '))+'</div>';
 if(o.data)h+='<div class="m">📅 '+fd(o.data)+' '+esc(o.hora)+'</div>';
 h+='<div class="r"><span>'+money(tot(o))+'</span><span>';
-if(i==3&&o.tel){var t=String(o.tel).replace(/\D/g,'');h+='<a class="b" target="_blank" href="https://wa.me/55'+t+'?text='+encodeURIComponent('Olá '+(o.cliente||'')+', seu '+(car(o)||'carro')+' está pronto para retirada.')+'">Avisar</a> '}
-if(i<4)h+='<button class="b" data-adv="'+o.id+'">'+NX[i]+'</button>';
+if(i==4&&o.tel){var t=String(o.tel).replace(/\\D/g,'');h+='<a class="b" target="_blank" href="https://wa.me/55'+t+'?text='+encodeURIComponent('Olá '+(o.cliente||'')+', seu '+(car(o)||'carro')+' está pronto para retirada.')+'">Avisar</a> '}
+if(i<5)h+='<button class="b" data-adv="'+o.id+'">'+NX[i]+'</button>';
 return h+'</span></div></div>'}
+function kanbanCard(o){
+var i=S.indexOf(o.status),h='<article class="kcard" draggable="true" data-kid="'+o.id+'">';
+h+='<div class="r"><span class="kplate">'+esc(o.placa||'SEM PLACA')+(o._p?' ⏳':'')+'</span><span class="s s'+i+'">'+esc(o.status)+'</span></div>';
+h+='<div style="margin-top:6px;font-size:13px">'+esc(car(o))+'</div>';
+if(o.cliente)h+='<div class="kmeta">👤 '+esc(o.cliente)+'</div>';
+var sv=o.servicos.map(function(x){return x.d}).filter(Boolean).join(', ');
+if(sv)h+='<div class="kmeta">🔧 '+esc(sv)+'</div>';
+if(o.data)h+='<div class="kmeta">📅 '+fd(o.data)+(o.hora?' · '+esc(o.hora):'')+'</div>';
+h+='<div class="kfoot"><b style="font-size:12px">'+money(tot(o))+'</b><select aria-label="Mover etapa" data-move="'+o.id+'">'+S.map(function(st){return '<option value="'+esc(st)+'"'+(st===o.status?' selected':'')+'>'+esc(st)+'</option>'}).join('')+'</select></div></article>';
+return h
+}
+function moveStage(id,status){
+var o=D.find(function(x){return String(x.id)===String(id)});
+if(!o||!S.includes(status)||o.status===status)return;
+o.status=status;setDates(o);save();render();
+sync(push(o),o).then(function(){save();render()})
+}
 function setDates(o){if(o.status!='Agendado'&&!o.entrada)o.entrada=today();if(o.status=='Entregue')o.saida=o.saida||today()}
-function adv(o){var i=S.indexOf(o.status);if(i>=4)return;o.status=S[i+1];setDates(o)}
-function match(o){var q=Q.toLowerCase();return !q||(o.placa+' '+o.cliente+' '+car(o)).toLowerCase().indexOf(q)>-1}
+function adv(o){var i=S.indexOf(o.status);if(i>=5)return;o.status=S[i+1];setDates(o)}
+function match(o){var q=Q.toLowerCase();return !q||[o.placa,o.cliente,car(o),o.tel].join(' ').toLowerCase().indexOf(q)>-1}
 function lst(){
 var a=D.filter(function(o){
 if(!match(o))return false;
@@ -136,14 +189,16 @@ a.forEach(function(o){t+=tot(o)});
 return '<div class="m">'+a.length+' serviço(s) · total '+money(t)+'</div>'+a.map(card).join('')}
 var views={
 painel:function(){
-var t=today(),c={},rev=0,h='';
-S.forEach(function(s){c[s]=0});
-D.forEach(function(o){c[o.status]++;if(o.status=='Entregue'&&(o.saida||'').slice(0,7)==t.slice(0,7))rev+=tot(o)});
-h+='<div class="g">';
-['Na oficina','Em andamento','Pronto'].forEach(function(s){h+='<div class="c"><div class="m">'+s+'</div><div class="n">'+c[s]+'</div></div>'});
-h+='<div class="c"><div class="m">Faturado no mês</div><div class="n" style="font-size:19px">'+money(rev)+'</div></div></div><h2>Agenda de hoje e atrasados</h2>';
-var a=D.filter(function(o){return o.status=='Agendado'&&o.data&&o.data<=t}).sort(function(x,y){return(x.data+x.hora)<(y.data+y.hora)?-1:1});
-return h+(a.length?a.map(card).join(''):'<div class="m">Nada agendado para hoje.</div>')},
+var counts={},rev=0,active=0;
+S.forEach(function(st){counts[st]=0});
+D.forEach(function(o){counts[o.status]=(counts[o.status]||0)+1;if(o.status!=='Entregue')active++;if(o.status==='Entregue'&&(o.saida||'').slice(0,7)===today().slice(0,7))rev+=tot(o)});
+var h='<div class="g"><div class="c"><div class="m">Veículos em andamento</div><div class="n">'+active+'</div></div><div class="c"><div class="m">Faturado no mês</div><div class="n" style="font-size:19px">'+money(rev)+'</div></div></div>';
+h+='<div class="kanban-tools"><input id="kq" placeholder="Buscar placa, cliente ou veículo" value="'+esc(Q)+'"><span class="m">'+D.length+' registro(s)</span></div><div id="kanban" class="kanban">';
+S.forEach(function(stage){
+var a=D.filter(function(o){return o.status===stage&&match(o)}).sort(function(x,y){return y.id-x.id});
+h+='<section class="kcol" data-stage="'+esc(stage)+'"><div class="khead"><span>'+esc(stage)+'</span><span class="kcount">'+a.length+'</span></div><div class="kdrop" data-drop="'+esc(stage)+'">'+(a.length?a.map(kanbanCard).join(''):'<div class="kempty">Arraste um veículo para cá</div>')+'</div></section>'
+});
+return h+'</div><div class="m">Arraste os cards entre as colunas ou altere a etapa pelo seletor. As mudanças são salvas automaticamente.</div>'},
 servicos:function(){
 var h='<input id="q" placeholder="Buscar placa, cliente, carro" value="'+esc(Q)+'"><div class="chips">';
 [['ativos','Ativos'],['Agendado','Agendados'],['Entregue','Entregues'],['todos','Todos']].forEach(function(f){h+='<button data-f="'+f[0]+'"'+(F==f[0]?' class="on"':'')+'>'+f[1]+'</button>'});
@@ -205,9 +260,30 @@ if(!n.data)n.data=today();
 setDates(n);if(!o.id)D.push(n);save();closeM();render();sync(push(n),n).then(function(){save();render()})};
 var d=$('#dl');if(d)d.onclick=function(){if(d.dataset.x=='0'){d.dataset.x='1';d.textContent='Confirmar exclusão?'}else{D=D.filter(function(x){return x.id!=o.id});save();closeM();render();if(!tmp(o)){X.push(o.id);sx();pull()}}}}
 function closeM(){$('#md').style.display='none'}
+document.addEventListener('change',function(e){
+var t=e.target;
+if(t.matches('[data-move]'))moveStage(t.dataset.move,t.value);
+});
+document.addEventListener('dragstart',function(e){
+var c=e.target.closest('.kcard');if(!c)return;
+e.dataTransfer.setData('text/plain',c.dataset.kid);e.dataTransfer.effectAllowed='move';
+});
+document.addEventListener('dragover',function(e){
+var d=e.target.closest('[data-drop]');if(!d)return;e.preventDefault();d.classList.add('over');e.dataTransfer.dropEffect='move';
+});
+document.addEventListener('dragleave',function(e){
+var d=e.target.closest('[data-drop]');if(d&&!d.contains(e.relatedTarget))d.classList.remove('over');
+});
+document.addEventListener('drop',function(e){
+var d=e.target.closest('[data-drop]');if(!d)return;e.preventDefault();d.classList.remove('over');
+moveStage(e.dataTransfer.getData('text/plain'),d.dataset.drop);
+});
+document.addEventListener('input',function(e){
+if(e.target.id==='kq'){Q=e.target.value;var el=$('#kanban');if(el){var panel=views.painel();$('#v').innerHTML=panel;var q=$('#kq');q.focus();q.setSelectionRange(Q.length,Q.length)}}
+});
 document.addEventListener('click',function(e){
 var t=e.target,b;
-if(t.closest('a'))return;
+if(t.closest('a')||t.closest('[data-move]'))return;
 if(b=t.closest('[data-rm]')){readW();W.splice(+b.dataset.rm,1);if(!W.length)W.push({d:'',v:''});redoW();return}
 if(t.closest('[data-add]')){readW();W.push({d:'',v:''});redoW();var s=document.querySelectorAll('.sd');s[s.length-1].focus();return}
 if(b=t.closest('[data-adv]')){var o=D.find(function(x){return x.id==b.dataset.adv});adv(o);save();render();sync(push(o),o);return}
@@ -225,7 +301,8 @@ if(t.id=='lo'){logout();return}
 if(t.id=='nw'){openM(null,V=='agenda'?SD:'');return}
 if(t.id=='cp'){var x=$('#bk');x.value=JSON.stringify(D);x.select();try{document.execCommand('copy');$('#bm').textContent='Backup copiado. Guarde no WhatsApp ou nas notas.'}catch(er){$('#bm').textContent='Selecione o texto e copie.'}return}
 if(t.id=='rs'){try{var a=JSON.parse($('#bk').value);if(Array.isArray(a)){sync(req('/rest/v1/servicos','POST',a.map(function(o){return{dados:dd(norm(o))}}))).then(pull);$('#bm').textContent='Enviando '+a.length+' serviços (somam aos que já existem).';}}catch(er){$('#bm').textContent='Backup inválido.'}return}
-if(b=t.closest('.c[data-id]'))openM(b.dataset.id)});
+if(b=t.closest('.c[data-id]')){openM(b.dataset.id);return}
+if(b=t.closest('.kcard[data-kid]'))openM(b.dataset.kid)});
 render();if(!RT)pull();setInterval(function(){if(!document.hidden)pull()},20000);document.addEventListener('visibilitychange',function(){if(!document.hidden)pull()});
 </script>
 </body>
