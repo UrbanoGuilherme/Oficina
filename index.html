@@ -83,6 +83,7 @@ h2{font-size:15px;margin:14px 0 4px;color:var(--mut)}
 .finance-form .wide{grid-column:1/-1}
 .money-positive{color:#15803d}.money-negative{color:#c2410c}
 .payline{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--br);font-size:13px}
+.timeline{border-left:2px solid var(--br);margin:10px 0 4px 7px;padding-left:15px}.timeline-item{position:relative;padding:0 0 15px}.timeline-dot{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--ac);left:-21px;top:4px;border:2px solid var(--bg)}.timeline-item:last-child{padding-bottom:2px}
 @media(max-width:520px){nav{width:58px} .w{margin-left:calc(58px + env(safe-area-inset-left,0px))}.finance-form{grid-template-columns:1fr}.finance-form .wide{grid-column:auto}}
 @media(max-width:900px){.kanban{grid-template-columns:repeat(6,minmax(245px,82vw))}.w:has(#kanban){padding-right:10px}}
 @media(max-width:520px){.kanban-tools{display:block}.kanban-tools input{max-width:none}.kanban{grid-template-columns:repeat(6,minmax(82vw,1fr));gap:8px}.kcol{min-height:190px}}
@@ -163,6 +164,8 @@ function $(s){return document.querySelector(s)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function money(n){return 'R$ '+(+n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function fd(d){return d?d.slice(8,10)+'/'+d.slice(5,7):''}
+function fdt(d){if(!d)return '';var x=new Date(d);return isNaN(x)?String(d):x.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}
+function addTimeline(o,type,description,details){o.timeline=o.timeline||[];o.timeline.push({id:Date.now(),data:new Date().toISOString(),tipo:type,descricao:description,detalhes:details||''})}
 function today(){return new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 function tot(o){return o.servicos.reduce(function(t,s){return t+(+s.v||0)},0)}
 function car(o){return [o.marca,o.modelo,o.ano].filter(Boolean).join(' ')}
@@ -188,11 +191,11 @@ return h
 function moveStage(id,status){
 var o=D.find(function(x){return String(x.id)===String(id)});
 if(!o||!S.includes(status)||o.status===status)return;
-o.status=status;setDates(o);save();render();
+var old=o.status;o.status=status;addTimeline(o,'etapa','Etapa alterada: '+old+' → '+status);setDates(o);save();render();
 sync(push(o),o).then(function(){save();render()})
 }
 function setDates(o){if(o.status!='Agendado'&&!o.entrada)o.entrada=today();if(o.status=='Entregue')o.saida=o.saida||today()}
-function adv(o){var i=S.indexOf(o.status);if(i>=5)return;o.status=S[i+1];setDates(o)}
+function adv(o){var i=S.indexOf(o.status);if(i>=5)return;var old=o.status;o.status=S[i+1];addTimeline(o,'etapa','Etapa alterada: '+old+' → '+o.status);setDates(o)}
 function match(o){var q=Q.toLowerCase();return !q||[o.placa,o.cliente,car(o),o.tel].join(' ').toLowerCase().indexOf(q)>-1}
 function lst(){
 var a=D.filter(function(o){
@@ -273,30 +276,47 @@ function readW(){W=[].map.call(document.querySelectorAll('.sv'),function(r){retu
 function wt(){var t=0;W.forEach(function(s){t+=+s.v||0});$('#tt').textContent=money(t)}
 function redoW(){$('#sr').innerHTML=rowsH();wt()}
 function openM(id,day){
-var o=D.find(function(x){return x.id==id})||{status:'Agendado',data:day||today(),servicos:[]};
-W=o.servicos.map(function(s){return{d:s.d,v:s.v}});if(!W.length)W.push({d:'',v:''});
-var h='<h2>'+(o.id?'Serviço #'+o.id:'Novo agendamento')+'</h2>'+fld('placa','Placa',o.placa)+'<div class="g3"><div>'+fld('marca','Marca',o.marca)+'</div><div>'+fld('modelo','Modelo',o.modelo)+'</div><div>'+fld('ano','Ano',o.ano,'number',' inputmode="numeric"')+'</div></div>'+fld('cliente','Cliente',o.cliente)+'<div class="g"><div>'+fld('tel','Telefone (DDD)',o.tel,'tel')+'</div><div>'+fld('km','Km',o.km,'number')+'</div></div>';
-h+='<h2>Serviços</h2><div id="sr">'+rowsH()+'</div><div class="r"><button class="b" data-add="1">+ Adicionar serviço</button><b id="tt"></b></div>';
+var o=D.find(function(x){return String(x.id)===String(id)})||{status:'Agendado',data:day||today(),servicos:[],pagamentos:[],timeline:[]};
+W=(o.servicos||[]).map(function(s){return{d:s.d||'',v:s.v==null?'':s.v}});if(!W.length)W.push({d:'',v:''});
+var paid=(o.pagamentos||[]).reduce(function(t,p){return t+(+p.valor||0)},0),total=tot(o),balance=Math.max(0,total-paid),credit=Math.max(0,paid-total),payStatus=total<=0?'Sem valor':credit>0.009?'Crédito':balance<=0.009?'Quitado':paid>0?'Parcial':'Pendente';
+var h='<h2>'+(o.id?'Ordem de serviço #'+o.id:'Novo agendamento')+'</h2>'+fld('placa','Placa',o.placa)+'<div class="g3"><div>'+fld('marca','Marca',o.marca)+'</div><div>'+fld('modelo','Modelo',o.modelo)+'</div><div>'+fld('ano','Ano',o.ano,'number',' inputmode="numeric"')+'</div></div>'+fld('cliente','Cliente',o.cliente)+'<div class="g"><div>'+fld('tel','Telefone (DDD)',o.tel,'tel')+'</div><div>'+fld('km','Km',o.km,'number')+'</div></div>';
+h+='<h2>Serviços desta ordem</h2><div id="sr">'+rowsH()+'</div><div class="r"><button class="b" data-add="1">+ Adicionar serviço</button><b id="tt"></b></div>';
 h+='<div class="g" style="margin-top:10px"><div>'+fld('data','Data',o.data,'date')+'</div><div>'+fld('hora','Hora',o.hora,'time')+'</div></div><label>Situação</label><select id="f_status">'+S.map(function(s){return '<option'+(s==o.status?' selected':'')+'>'+s+'</option>'}).join('')+'</select>';
-h+='<h2>Financeiro da ordem</h2>';var paid=(o.pagamentos||[]).reduce(function(t,p){return t+(+p.valor||0)},0);h+='<div class="m">Total: '+money(tot(o))+' · Recebido: '+money(paid)+' · Saldo: '+money(Math.max(0,tot(o)-paid))+'</div>';if((o.pagamentos||[]).length)h+=(o.pagamentos||[]).map(function(p,i){return '<div class="payline"><span>'+fd(p.data)+' · '+esc(p.forma||'')+'</span><span><b>'+money(p.valor)+'</b> <button class="b" data-pay-del="'+i+'" data-pay-os="'+(o.id||'')+'">×</button></span></div>'}).join('');h+='<div class="g"><div><label>Novo recebimento (R$)</label><input id="f_pay_value" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div><div><label>Forma de pagamento</label><select id="f_pay_method"><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Crédito</option><option>Transferência</option><option>Outro</option></select></div></div>';h+='<label>Observações</label><textarea id="f_obs" rows="2">'+esc(o.obs)+'</textarea>';
+h+='<h2>Financeiro do cliente / desta ordem</h2><div class="c" style="margin:6px 0"><div class="r"><span class="m">Situação financeira</span><b class="s '+(payStatus==='Quitado'?'s3':payStatus==='Parcial'?'s2':payStatus==='Crédito'?'s3':'s1')+'">'+payStatus+'</b></div><div class="finance-grid"><div><div class="m">Total dos serviços</div><b>'+money(total)+'</b></div><div><div class="m">Já pago</div><b class="money-positive">'+money(paid)+'</b></div><div><div class="m">Falta receber</div><b class="money-negative">'+money(balance)+'</b></div><div><div class="m">Crédito / valor excedente</div><b class="money-positive">'+money(credit)+'</b></div><div><div class="m">Pagamentos registrados</div><b>'+(o.pagamentos||[]).length+'</b></div></div></div>';
+h+='<h2>Pagamentos recebidos</h2>';
+if((o.pagamentos||[]).length){h+=(o.pagamentos||[]).slice().sort(function(a,b){return (b.data||'').localeCompare(a.data||'')}).map(function(p){var i=o.pagamentos.indexOf(p);return '<div class="payline"><span><b>'+fd(p.data)+'</b><br><span class="m">'+esc(p.forma||'Não informado')+(p.obs?' · '+esc(p.obs):'')+'</span></span><span style="text-align:right"><b class="money-positive">'+money(p.valor)+'</b><br><button class="b" data-pay-del="'+i+'" data-pay-os="'+(o.id||'')+'">Excluir</button></span></div>'}).join('')}
+else h+='<div class="m">Nenhum pagamento registrado até agora.</div>';
+h+='<h2>Registrar novo pagamento</h2><div class="g"><div><label>Valor recebido (R$)</label><input id="f_pay_value" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00"></div><div><label>Data do pagamento</label><input id="f_pay_date" type="date" value="'+today()+'"></div><div><label>Forma de pagamento</label><select id="f_pay_method"><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Crédito</option><option>Transferência</option><option>Outro</option></select></div><div><label>Identificação / observação</label><input id="f_pay_obs" placeholder="Ex.: sinal, parcela final"></div></div>';
+h+='<label>Observações da ordem</label><textarea id="f_obs" rows="2">'+esc(o.obs)+'</textarea>';
 if(o.entrada||o.saida)h+='<div class="m">Entrada: '+(o.entrada||'-')+' · Saída: '+(o.saida||'-')+'</div>';
-h+='<div class="r" style="margin-top:12px"><button class="p" id="sv">Salvar</button><button class="b" id="pr">Imprimir</button><button class="b" id="cl">Fechar</button>'+(o.id?'<button class="d" id="dl" data-x="0">Excluir</button>':'')+'</div>';
+h+='<div class="r" style="margin-top:12px;flex-wrap:wrap"><button class="p" id="sv">Salvar alterações</button><button class="b" id="pr">Imprimir</button><button class="b" id="cl">Fechar</button>'+(o.id?'<button class="d" id="dl" data-x="0">Excluir</button>':'')+'</div>';
+if(o.id){h+='<h2>Histórico desta ordem</h2><div class="m">Linha do tempo de movimentações, alterações e pagamentos.</div><div id="os_timeline">'+timelineHTML(o)+'</div>'}
 $('#mf').innerHTML=h;$('#md').style.display='block';wt();
 $('#sr').oninput=function(){readW();wt()};
-if(!o.id)$('#f_placa').onblur=function(){var p=this.value.trim().toUpperCase();this.value=p;var m=D.filter(function(x){return x.placa==p}).pop();
-if(m)['marca','modelo','ano','cliente','tel'].forEach(function(k){var e=$('#f_'+k);if(m[k]&&!e.value)e.value=m[k]})};
+if(!o.id)$('#f_placa').onblur=function(){var p=this.value.trim().toUpperCase();this.value=p;var m=D.filter(function(x){return x.placa==p}).pop();if(m)['marca','modelo','ano','cliente','tel'].forEach(function(k){var e=$('#f_'+k);if(m[k]&&!e.value)e.value=m[k]})};
 $('#cl').onclick=closeM;$('#pr').onclick=function(){var copy=Object.assign({},o);copy.servicos=W.map(function(x){return{d:x.d,v:x.v}});printOrder(copy)};
 $('#sv').onclick=function(){
-var n=o.id?o:{id:Date.now()};
 readW();
+var n=o.id?Object.assign({},o):{id:Date.now()},old=o.id?{status:o.status,placa:o.placa,marca:o.marca,modelo:o.modelo,ano:o.ano,cliente:o.cliente,tel:o.tel,km:o.km,data:o.data,hora:o.hora,obs:o.obs,servicos:JSON.stringify(o.servicos||[])}:null;
 ['placa','marca','modelo','ano','cliente','tel','km','data','hora','status','obs'].forEach(function(k){n[k]=$('#f_'+k).value.trim()});
-n.placa=n.placa.toUpperCase();
-n.servicos=W.filter(function(s){return s.d.trim()||s.v});
-if(!n.placa&&!n.cliente){$('#f_placa').focus();return}
-if(!n.data)n.data=today();
-var pv=+($('#f_pay_value').value||0),already=(n.pagamentos||[]).reduce(function(t,p){return t+(+p.valor||0)},0),remaining=Math.max(0,tot(n)-already);if(pv>remaining+0.009){alert('O recebimento informado ultrapassa o saldo de '+money(remaining)+'.');return}if(pv>0){n.pagamentos=n.pagamentos||[];n.pagamentos.push({valor:pv,forma:$('#f_pay_method').value,data:today()})}n.financeiro_controlado=true;
-setDates(n);if(!o.id)D.push(n);save();closeM();render();sync(push(n),n).then(function(){save();render()})};
-var d=$('#dl');if(d)d.onclick=function(){if(d.dataset.x=='0'){d.dataset.x='1';d.textContent='Confirmar exclusão?'}else{D=D.filter(function(x){return x.id!=o.id});save();closeM();render();if(!tmp(o)){X.push(o.id);sx();pull()}}}}
+n.placa=n.placa.toUpperCase();n.servicos=W.map(function(s){return{d:String(s.d||'').trim(),v:s.v===''?'':(+s.v||0)}}).filter(function(s){return s.d||s.v!==''});
+if(!n.placa&&!n.cliente){$('#f_placa').focus();return}if(!n.data)n.data=today();
+var pv=+($('#f_pay_value').value||0),already=(n.pagamentos||[]).reduce(function(t,p){return t+(+p.valor||0)},0),newTotal=tot(n),remaining=Math.max(0,newTotal-already);
+if(pv>remaining+0.009){alert('O recebimento informado ultrapassa o saldo de '+money(remaining)+'. Ajuste os serviços ou o valor recebido.');return}
+if(pv>0){n.pagamentos=(n.pagamentos||[]).slice();var payment={valor:pv,forma:$('#f_pay_method').value,data:$('#f_pay_date').value||today(),obs:$('#f_pay_obs').value.trim()};n.pagamentos.push(payment);addTimeline(n,'pagamento','Pagamento recebido: '+money(pv)+' · '+payment.forma+' · '+fd(payment.data),payment.obs)}
+n.financeiro_controlado=true;setDates(n);
+if(!o.id){addTimeline(n,'criacao','Ordem de serviço criada');D.push(n)}else{
+var changed=[];[['placa','placa'],['marca','marca'],['modelo','modelo'],['ano','ano'],['cliente','cliente'],['tel','telefone'],['km','quilometragem'],['data','data'],['hora','horário'],['obs','observações']].forEach(function(pair){if(String(old[pair[0]]||'')!==String(n[pair[0]]||''))changed.push(pair[1])});
+if(old.status!==n.status)addTimeline(n,'etapa','Etapa alterada: '+old.status+' → '+n.status);
+if(old.servicos!==JSON.stringify(n.servicos))addTimeline(n,'servicos','Serviços e valores da ordem atualizados',n.servicos.map(function(x){return x.d+' ('+money(x.v)+')'}).join(', '));
+if(changed.length)addTimeline(n,'edicao','Dados atualizados: '+changed.join(', '));
+var ix=D.findIndex(function(x){return String(x.id)===String(n.id)});if(ix>=0)D[ix]=n;else D.push(n)
+}
+save();closeM();render();sync(push(n),n).then(function(){save();render()})
+};
+var d=$('#dl');if(d)d.onclick=function(){if(d.dataset.x=='0'){d.dataset.x='1';d.textContent='Confirmar exclusão?'}else{D=D.filter(function(x){return String(x.id)!==String(o.id)});save();closeM();render();if(!tmp(o)){X.push(o.id);sx();pull()}}}
+}
+function timelineHTML(o){var a=(o.timeline||[]).slice().sort(function(x,y){return (y.data||'').localeCompare(x.data||'')});if(!a.length)return '<div class="m">Ainda não há movimentações registradas nesta ordem. As novas alterações aparecerão aqui.</div>';return '<div class="timeline">'+a.map(function(x){return '<div class="timeline-item"><div class="timeline-dot"></div><div><b>'+esc(x.descricao||x.tipo||'Atualização')+'</b><div class="m">'+esc(fdt(x.data))+'</div>'+(x.detalhes?'<div style="font-size:13px;margin-top:3px">'+esc(x.detalhes)+'</div>':'')+'</div></div>'}).join('')+'</div>'}
 function printOrder(o){
 var rows=(o.servicos||[]).map(function(x){return '<tr><td>'+esc(x.d||'')+'</td><td style="text-align:right">'+money(x.v)+'</td></tr>'}).join('');
 var paid=(o.pagamentos||[]).reduce(function(t,x){return t+(+x.valor||0)},0);
@@ -372,7 +392,7 @@ if(t.id==='ex_save'){var desc=$('#ex_desc').value.trim(),val=+$('#ex_val').value
 if(b=t.closest('[data-exp-toggle]')){var ex=E.find(function(x){return String(x.id)===b.dataset.expToggle});if(ex){ex.status=ex.status==='Pago'?'Pendente':'Pago';ex.data_pagamento=ex.status==='Pago'?today():'';saveE();render();sync(push(ex),ex).then(function(){saveE();render()})}return}
 if(b=t.closest('[data-exp-del]')){if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='Confirmar exclusão?';return}var ex=E.find(function(x){return String(x.id)===b.dataset.expDel});if(ex){E=E.filter(function(x){return x!==ex});saveE();if(!tmp(ex)){X.push(ex.id);sx();pull()}else render();}return}
 if(b=t.closest('[data-open-os]')){openM(b.dataset.openOs);return}
-if(b=t.closest('[data-pay-del]')){var po=D.find(function(x){return String(x.id)===b.dataset.payOs});if(po){po.pagamentos=po.pagamentos||[];po.pagamentos.splice(+b.dataset.payDel,1);save();openM(po.id);sync(push(po),po).then(function(){save()})}return}
+if(b=t.closest('[data-pay-del]')){var po=D.find(function(x){return String(x.id)===b.dataset.payOs});if(po){po.pagamentos=po.pagamentos||[];var removed=po.pagamentos.splice(+b.dataset.payDel,1)[0];if(removed)addTimeline(po,'pagamento','Pagamento removido: '+money(removed.valor)+' · '+fd(removed.data));save();openM(po.id);sync(push(po),po).then(function(){save();openM(po.id)})}return}
 if(b=t.closest('[data-client-search]')){Q=b.dataset.clientSearch;V='historico';render();return}
 if(b=t.closest('[data-rm]')){readW();W.splice(+b.dataset.rm,1);if(!W.length)W.push({d:'',v:''});redoW();return}
 if(t.closest('[data-add]')){readW();W.push({d:'',v:''});redoW();var s=document.querySelectorAll('.sd');s[s.length-1].focus();return}
