@@ -83,7 +83,7 @@ function req(path,m,b,pf){
 var go=function(){var h={apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+T.at};if(pf)h.Prefer=pf;
 return fetch(URL_+path,{method:m||'GET',headers:h,body:b?JSON.stringify(b):undefined}).then(function(r){
 if(r.status==401){logout();throw new Error('Sessão expirada')}
-if(!r.ok)return r.text().then(function(x){throw new Error(x)});
+if(!r.ok)return r.text().then(function(x){var m=x;try{m=JSON.parse(x).message||x}catch(e){}throw new Error(r.status+': '+m)});
 return r.text().then(function(x){return x?JSON.parse(x):null})})};
 if(T.exp<Date.now()+60000)return auth('refresh_token',{refresh_token:T.rt}).then(go,function(e){if(!(e&&e.name=='TypeError'))logout();throw e});
 return go()}
@@ -99,11 +99,12 @@ D=a.map(function(r){var o=norm(r.dados);o.id=r.id;return o});
 keep.forEach(function(k){var i=D.findIndex(function(x){return x.id==k.id});if(i<0)D.push(k);else D[i]=k});
 save();st('');
 var f=document.activeElement.tagName;if($('#md').style.display!='block'&&f!='INPUT'&&f!='TEXTAREA'&&f!='SELECT')render()
-}).catch(function(e){st('Sem conexão. Mostrando a última cópia salva.')})}
+}).catch(function(e){st(merr(e))})}
 function push(o){
 if(!tmp(o))return req('/rest/v1/servicos?id=eq.'+o.id,'PATCH',{dados:dd(o),atualizado:new Date().toISOString()}).then(function(){delete o._p});
 return req('/rest/v1/servicos','POST',{dados:dd(o)},'return=representation').then(function(a){o.id=a[0].id;delete o._p})}
-function sync(p,o){return p.then(function(){st('')}).catch(function(){if(o){o._p=1;save()}st('Sem conexão: salvo neste aparelho e será enviado quando a internet voltar.')})}
+function merr(e,x){return e&&e.name=='TypeError'?(x?'Sem conexão: salvo neste aparelho e será enviado quando a internet voltar.':'Sem conexão. Mostrando a última cópia salva.'):'Erro do servidor: '+String(e&&e.message||e).slice(0,200)+(x?' (salvo só neste aparelho)':'')}
+function sync(p,o){return p.then(function(){st('')}).catch(function(e){if(o){o._p=1;save()}st(merr(e,1))})}
 function $(s){return document.querySelector(s)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function money(n){return 'R$ '+(+n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
